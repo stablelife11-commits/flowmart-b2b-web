@@ -276,6 +276,7 @@ export type OrderItemResponseDto = OrderItemDto;
 
 export interface OrderResponseDto {
   id: number;
+  orderGroupId?: string;
   sellerId: number;
   sellerBusinessName: string;
   sellerGstNumber: string;

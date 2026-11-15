@@ -27,6 +27,7 @@ import {
   X,
   Edit3,
   Search,
+  Layers,
 } from 'lucide-react';
 
 export const AdminPortal: React.FC = () => {
@@ -45,6 +46,7 @@ export const AdminPortal: React.FC = () => {
   const [prodSearch, setProdSearch] = useState('');
   const [selectedSellerFilter, setSelectedSellerFilter] = useState<string>('ALL');
   const [orderStatusFilter, setOrderStatusFilter] = useState<'ALL' | OrderStatus>('ALL');
+  const [orderSearchQuery, setOrderSearchQuery] = useState<string>('');
 
   // Admin Order Approval & Multi-Seller Routing Modal State
   const [routingOrder, setRoutingOrder] = useState<OrderResponseDto | null>(null);
@@ -141,12 +143,38 @@ export const AdminPortal: React.FC = () => {
     });
   }, [products, prodSearch, selectedSellerFilter]);
 
+  // Count how many seller sub-orders belong to each Master Order Group ID
+  const groupCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const o of orders) {
+      const groupId = o.orderGroupId || `FM-${o.id}`;
+      counts[groupId] = (counts[groupId] || 0) + 1;
+    }
+    return counts;
+  }, [orders]);
+
+  // Filter orders by Status AND by Search / Master Group ID
   const filteredOrders = useMemo(() => {
+    const q = orderSearchQuery.trim().toLowerCase();
     return orders.filter((o) => {
       if (orderStatusFilter !== 'ALL' && o.status !== orderStatusFilter) return false;
-      return true;
+      if (!q) return true;
+
+      const groupId = (o.orderGroupId || `FM-${o.id}`).toLowerCase();
+      const idStr = String(o.id);
+      const sellerName = (o.sellerBusinessName || '').toLowerCase();
+      const buyerName = (o.customerName || '').toLowerCase();
+      const buyerMob = (o.customerMobile || '').toLowerCase();
+
+      return (
+        groupId.includes(q) ||
+        idStr.includes(q) ||
+        sellerName.includes(q) ||
+        buyerName.includes(q) ||
+        buyerMob.includes(q)
+      );
     });
-  }, [orders, orderStatusFilter]);
+  }, [orders, orderStatusFilter, orderSearchQuery]);
 
   const pendingAdminApprovalCount = useMemo(
     () => orders.filter((o) => o.status === 'PLACED').length,
@@ -263,6 +291,21 @@ export const AdminPortal: React.FC = () => {
     () => Array.from(new Set(products.map((p) => p.sellerId))).sort((a, b) => a - b),
     [products]
   );
+
+  // Resolve Buyer GSTIN from loaded users directory for accurate IGST vs CGST+SGST calculation
+  const resolveBuyerGstin = (order: OrderResponseDto | null): string | undefined => {
+    if (!order) return undefined;
+    if (order.buyerGstin) return order.buyerGstin;
+
+    const matchedBuyer = users.find(
+      (u) =>
+        u.role === 'BUYER' &&
+        ((order.customerMobile &&
+          (u.businessPhone === order.customerMobile || u.phone === order.customerMobile)) ||
+          (order.customerName && u.name.toLowerCase() === order.customerName.toLowerCase()))
+    );
+    return matchedBuyer?.gstNumber || matchedBuyer?.gstin;
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -660,7 +703,7 @@ export const AdminPortal: React.FC = () => {
                   Global Marketplace Orders (Admin Permission & Seller Routing)
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Orders in PLACED status are hidden from Sellers until Admin approves or routes them
+                  Orders in PLACED status are hidden from Sellers until Admin approves or routes them. Click any Master Group badge (FM-...) to view all seller lots from that checkout.
                 </p>
               </div>
               <div className="flex gap-1.5 overflow-x-auto">
@@ -691,101 +734,153 @@ export const AdminPortal: React.FC = () => {
               </div>
             </div>
 
-            {filteredOrders.map((o) => (
-              <div
-                key={o.id}
-                className="p-4 border border-slate-200 rounded-xl space-y-3 text-xs bg-slate-50/40"
-              >
-                <div className="flex flex-wrap justify-between items-center gap-3">
-                  <div>
-                    <span className="font-mono font-bold text-sm text-slate-900">
-                      Order #{o.id}
-                    </span>
-                    <span className="ml-2 text-slate-700">
-                      Assigned Seller: <strong>{o.sellerBusinessName}</strong> (#{o.sellerId}) →
-                      Buyer: <strong>{o.customerName}</strong> ({o.customerMobile}){' '}
-                      <span className="font-mono text-indigo-600 font-semibold">
-                        (Customer ID: #{o.customerId})
-                      </span>
-                    </span>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
-                      Delivery Address: {o.deliveryAddress}
-                    </div>
-                  </div>
+            {/* Search & Master Group ID Filter Bar */}
+            <div className="relative w-full sm:w-96">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={orderSearchQuery}
+                onChange={(e) => setOrderSearchQuery(e.target.value)}
+                placeholder="Search Master Group (FM-...), Order #, Seller, Buyer..."
+                className="w-full pl-9 pr-8 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500"
+              />
+              {orderSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setOrderSearchQuery('')}
+                  className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700"
+                  title="Clear search filter"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-bold text-sm">
-                      ₹{Number(o.totalAmount).toLocaleString('en-IN')}
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full font-bold ${
-                        o.status === 'PLACED'
-                          ? 'bg-amber-500 text-slate-950'
-                          : 'bg-slate-900 text-white'
-                      }`}
-                    >
-                      {o.status === 'PLACED' ? 'AWAITING ADMIN APPROVAL' : o.status}
-                    </span>
-
-                    {(o.status === 'PLACED' || o.status === 'CONFIRMED') && (
-                      <button
-                        type="button"
-                        onClick={() => openOrderRoutingModal(o)}
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold flex items-center gap-1 transition"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" /> Review, Route Sellers & Approve
-                      </button>
-                    )}
-
-                    {o.status === 'PLACED' && (
-                      <button
-                        type="button"
-                        onClick={() => handleOrderStatusChange(o.id, 'REJECTED')}
-                        className="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold"
-                      >
-                        Reject
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setNotifModalTarget({
-                          orderId: o.id,
-                          buyerName: `${o.customerName} (Customer #${o.customerId})`,
-                        })
-                      }
-                      className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg font-semibold flex items-center gap-1 transition"
-                    >
-                      <Bell className="w-3.5 h-3.5 text-amber-600" /> Notify Buyer
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setInvoiceOrder(o)}
-                      className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold flex items-center gap-1 transition"
-                    >
-                      <FileText className="w-3.5 h-3.5" /> GST Invoice
-                    </button>
-                  </div>
-                </div>
-
-                <div className="border-t border-slate-200/70 pt-2 space-y-1">
-                  {(o.items || []).map((item) => (
-                    <div key={item.id} className="flex justify-between text-slate-600">
-                      <span>
-                        • <strong>{item.productName}</strong> (Variant #{item.variantId} • SKU:{' '}
-                        {item.sku} • {item.size || 'Std'} {item.color || ''}) × {item.quantity}
-                      </span>
-                      <span className="font-mono font-semibold">
-                        ₹{Number(item.price).toLocaleString('en-IN')} × {item.quantity} = ₹
-                        {(item.quantity * Number(item.price)).toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+            {filteredOrders.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                No orders match the current filter.
               </div>
-            ))}
+            ) : (
+              filteredOrders.map((o) => {
+                const groupId = o.orderGroupId || `FM-${o.id}`;
+                const lotsInGroup = groupCounts[groupId] || 1;
+
+                return (
+                  <div
+                    key={o.id}
+                    className="p-4 border border-slate-200 rounded-xl space-y-3 text-xs bg-slate-50/40"
+                  >
+                    <div className="flex flex-wrap justify-between items-center gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-bold text-sm text-slate-900">
+                            Order #{o.id}
+                          </span>
+
+                          {/* Clickable Master Order Group Badge */}
+                          <button
+                            type="button"
+                            onClick={() => setOrderSearchQuery(groupId)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-md font-mono text-[11px] font-semibold transition"
+                            title="Click to filter all seller sub-orders in this Master Checkout Group"
+                          >
+                            <Layers className="w-3 h-3" />
+                            Master Group: {groupId}
+                            {lotsInGroup > 1 && (
+                              <span className="ml-1 px-1.5 py-0.2 bg-indigo-600 text-white rounded text-[10px]">
+                                {lotsInGroup} Sellers
+                              </span>
+                            )}
+                          </button>
+
+                          <span className="text-slate-700">
+                            Assigned Seller: <strong>{o.sellerBusinessName}</strong> (#{o.sellerId}) →
+                            Buyer: <strong>{o.customerName}</strong> ({o.customerMobile}){' '}
+                            <span className="font-mono text-indigo-600 font-semibold">
+                              (Customer ID: #{o.customerId})
+                            </span>
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-1">
+                          Delivery Address: {o.deliveryAddress}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-bold text-sm">
+                          ₹{Number(o.totalAmount).toLocaleString('en-IN')}
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full font-bold ${
+                            o.status === 'PLACED'
+                              ? 'bg-amber-500 text-slate-950'
+                              : 'bg-slate-900 text-white'
+                          }`}
+                        >
+                          {o.status === 'PLACED' ? 'AWAITING ADMIN APPROVAL' : o.status}
+                        </span>
+
+                        {(o.status === 'PLACED' || o.status === 'CONFIRMED') && (
+                          <button
+                            type="button"
+                            onClick={() => openOrderRoutingModal(o)}
+                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold flex items-center gap-1 transition"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" /> Review, Route Sellers & Approve
+                          </button>
+                        )}
+
+                        {o.status === 'PLACED' && (
+                          <button
+                            type="button"
+                            onClick={() => handleOrderStatusChange(o.id, 'REJECTED')}
+                            className="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold"
+                          >
+                            Reject
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNotifModalTarget({
+                              orderId: o.id,
+                              buyerName: `${o.customerName} (Customer #${o.customerId})`,
+                            })
+                          }
+                          className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg font-semibold flex items-center gap-1 transition"
+                        >
+                          <Bell className="w-3.5 h-3.5 text-amber-600" /> Notify Buyer
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setInvoiceOrder(o)}
+                          className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold flex items-center gap-1 transition"
+                        >
+                          <FileText className="w-3.5 h-3.5" /> GST Invoice
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-slate-200/70 pt-2 space-y-1">
+                      {(o.items || []).map((item) => (
+                        <div key={item.id} className="flex justify-between text-slate-600">
+                          <span>
+                            • <strong>{item.productName}</strong> (Variant #{item.variantId} • SKU:{' '}
+                            {item.sku} • {item.size || 'Std'} {item.color || ''}) × {item.quantity}
+                          </span>
+                          <span className="font-mono font-semibold">
+                            ₹{Number(item.price).toLocaleString('en-IN')} × {item.quantity} = ₹
+                            {(item.quantity * Number(item.price)).toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         )}
 
@@ -802,8 +897,11 @@ export const AdminPortal: React.FC = () => {
           <div className="bg-white rounded-2xl max-w-3xl w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b pb-3">
               <div>
-                <h3 className="font-bold text-lg text-slate-900">
-                  Admin Order Review & Multi-Seller Routing — Order #{routingOrder.id}
+                <h3 className="font-bold text-lg text-slate-900 flex flex-wrap items-center gap-2">
+                  <span>Admin Order Review & Multi-Seller Routing — Order #{routingOrder.id}</span>
+                  <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-md font-mono text-xs">
+                    Master Group: {routingOrder.orderGroupId || `FM-${routingOrder.id}`}
+                  </span>
                 </h3>
                 <p className="text-xs text-slate-500">
                   You can assign items to different Sellers below; items assigned to other Sellers
@@ -1020,6 +1118,7 @@ export const AdminPortal: React.FC = () => {
         order={invoiceOrder}
         isOpen={!!invoiceOrder}
         onClose={() => setInvoiceOrder(null)}
+        buyerGstin={resolveBuyerGstin(invoiceOrder)}
       />
     </div>
   );
