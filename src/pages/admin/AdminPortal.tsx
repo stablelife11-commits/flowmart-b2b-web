@@ -12,6 +12,7 @@ import {
 } from '../../types/api';
 import GstInvoiceModal from '../../components/GstInvoiceModal';
 import AdminNotificationSender from '../../components/admin/AdminNotificationSender';
+import BannerManager from '../../components/admin/BannerManager';
 import {
   ShieldCheck,
   Users,
@@ -28,12 +29,13 @@ import {
   Edit3,
   Search,
   Layers,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 export const AdminPortal: React.FC = () => {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<
-    'OVERVIEW' | 'PRODUCTS' | 'USERS' | 'ORDERS' | 'NOTIFICATIONS'
+    'OVERVIEW' | 'PRODUCTS' | 'USERS' | 'ORDERS' | 'NOTIFICATIONS' | 'BANNERS'
   >('OVERVIEW');
 
   const [summary, setSummary] = useState<DashboardSummaryDto | null>(null);
@@ -384,6 +386,19 @@ export const AdminPortal: React.FC = () => {
             >
               <Bell className="w-3.5 h-3.5" /> Notify Buyers
             </button>
+
+<button
+              type="button"
+              onClick={() => setActiveTab('BANNERS')}
+              className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 whitespace-nowrap ${
+                activeTab === 'BANNERS'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <ImageIcon className="w-3.5 h-3.5" /> Banners
+            </button>
+
             <Link
               to="/seller"
               className="px-3 py-2 rounded-xl text-xs font-semibold bg-blue-600/20 text-blue-300 border border-blue-500/30 hover:bg-blue-600 hover:text-white flex items-center gap-1 transition whitespace-nowrap"
@@ -889,6 +904,11 @@ export const AdminPortal: React.FC = () => {
             <AdminNotificationSender />
           </div>
         )}
+
+        {activeTab === 'BANNERS' && (
+          <BannerManager products={products} onToast={showToast} />
+        )}
+
       </main>
 
       {/* ADMIN ORDER APPROVAL & MULTI-SELLER ROUTING MODAL */}
