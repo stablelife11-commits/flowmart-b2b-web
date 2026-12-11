@@ -1,3 +1,26 @@
 ﻿@tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  /* Hide the underlying portal only when the invoice modal is open */
+  body.printing-gst-invoice > #root {
+    display: none !important;
+  }
+
+  /* Ensure multi-page tables repeat their headers cleanly */
+  thead {
+    display: table-header-group;
+  }
+
+  tr,
+  .avoid-page-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

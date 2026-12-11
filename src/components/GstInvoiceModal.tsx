@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { OrderResponseDto } from '../types/api';
 import { Printer, X, FileText, CheckCircle2 } from 'lucide-react';
 
@@ -15,6 +16,17 @@ export const GstInvoiceModal: React.FC<GstInvoiceModalProps> = ({
   onClose,
   buyerGstin,
 }) => {
+  useEffect(() => {
+    if (isOpen && order) {
+      document.body.classList.add('printing-gst-invoice');
+    } else {
+      document.body.classList.remove('printing-gst-invoice');
+    }
+    return () => {
+      document.body.classList.remove('printing-gst-invoice');
+    };
+  }, [isOpen, order]);
+
   if (!isOpen || !order) return null;
 
   const lineItems = Array.isArray(order.items) ? order.items : [];
@@ -67,9 +79,9 @@ export const GstInvoiceModal: React.FC<GstInvoiceModalProps> = ({
     window.print();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 print:p-0 print:bg-white print:fixed print:inset-0">
-      <div className="relative bg-white w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[92vh] print:max-h-none print:shadow-none print:border-none print:rounded-none">
+  return createPortal(
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 print:static print:block print:inset-auto print:overflow-visible print:p-0 print:bg-white">
+      <div className="relative bg-white w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[92vh] print:block print:max-w-none print:max-h-none print:overflow-visible print:shadow-none print:border-none print:rounded-none">
         {/* Header toolbar (Hidden during print) */}
         <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between print:hidden">
           <div className="flex items-center gap-3">
@@ -102,10 +114,10 @@ export const GstInvoiceModal: React.FC<GstInvoiceModalProps> = ({
         </div>
 
         {/* Scrollable Printable A4 Content */}
-        <div className="overflow-y-auto p-6 sm:p-10 text-slate-900 bg-white print:p-2 print:overflow-visible text-xs sm:text-sm">
+        <div className="overflow-y-auto p-6 sm:p-10 text-slate-900 bg-white print:p-0 print:overflow-visible text-xs sm:text-sm">
           {/* Top Title Banner */}
           <div className="border-b-2 border-slate-900 pb-4 mb-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+            <div className="flex flex-col sm:flex-row print:flex-row justify-between items-start gap-4">
               <div>
                 <span className="inline-block bg-slate-100 text-slate-700 font-semibold px-2 py-0.5 rounded text-[11px] uppercase tracking-wider mb-1">
                   Tax Invoice (Rule 46 of CGST Rules)
@@ -128,7 +140,7 @@ export const GstInvoiceModal: React.FC<GstInvoiceModalProps> = ({
                 </div>
               </div>
 
-              <div className="sm:text-right">
+              <div className="sm:text-right print:text-right">
                 <div className="text-xs text-slate-500 uppercase font-semibold">Invoice No</div>
                 <div className="text-base sm:text-lg font-mono font-bold text-slate-900">{invoiceNumber}</div>
                 <div className="text-xs text-slate-500 uppercase font-semibold mt-1">Date of Issue</div>
@@ -142,7 +154,7 @@ export const GstInvoiceModal: React.FC<GstInvoiceModalProps> = ({
           </div>
 
           {/* Parties: Buyer & Dispatch Details */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border border-slate-200 rounded-xl p-4 mb-6 bg-slate-50/50">
+          <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-4 border border-slate-200 rounded-xl p-4 mb-6 bg-slate-50/50 avoid-page-break">
             <div>
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                 Billed To (Wholesale Buyer)
@@ -167,7 +179,7 @@ export const GstInvoiceModal: React.FC<GstInvoiceModalProps> = ({
               </div>
             </div>
 
-            <div className="sm:border-l border-slate-200 sm:pl-4">
+            <div className="sm:border-l print:border-l border-slate-200 sm:pl-4 print:pl-4">
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                 Supply & Settlement Details
               </p>
@@ -196,7 +208,7 @@ export const GstInvoiceModal: React.FC<GstInvoiceModalProps> = ({
           </div>
 
           {/* Line Items Table */}
-          <div className="border border-slate-200 rounded-xl overflow-x-auto mb-6">
+          <div className="border border-slate-200 rounded-xl overflow-x-auto print:overflow-visible mb-6">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200">
@@ -226,7 +238,7 @@ export const GstInvoiceModal: React.FC<GstInvoiceModalProps> = ({
                   const taxable = Math.max(0, itemTotal - calculatedTax);
 
                   return (
-                    <tr key={item.id || idx} className="hover:bg-slate-50/50">
+                    <tr key={item.id || idx} className="hover:bg-slate-50/50 break-inside-avoid">
                       <td className="py-2 px-3 text-center text-slate-500">{idx + 1}</td>
                       <td className="py-2 px-3 font-medium text-slate-900">
                         <div>{item.productName}</div>
@@ -264,8 +276,8 @@ export const GstInvoiceModal: React.FC<GstInvoiceModalProps> = ({
           </div>
 
           {/* Bottom Financials Summary & Signatures */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-start">
-            <div className="sm:col-span-7 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-12 print:grid-cols-12 gap-6 items-start avoid-page-break break-inside-avoid">
+            <div className="sm:col-span-7 print:col-span-7 space-y-4">
               <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 text-[11px] text-slate-600">
                 <p className="font-bold text-slate-800 mb-1">B2B Settlement Instructions (RTGS / NEFT / UPI):</p>
                 <p>
@@ -292,7 +304,7 @@ export const GstInvoiceModal: React.FC<GstInvoiceModalProps> = ({
               </div>
             </div>
 
-            <div className="sm:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <div className="sm:col-span-5 print:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-4">
               <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between text-slate-600">
                   <span>Gross Items Amount:</span>
@@ -388,7 +400,8 @@ export const GstInvoiceModal: React.FC<GstInvoiceModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
