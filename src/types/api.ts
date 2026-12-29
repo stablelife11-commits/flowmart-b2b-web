@@ -598,3 +598,170 @@ export interface ApiErrorResponse {
   status?: number;
   timestamp?: string;
 }
+
+// ==================== FLOWMART OPS (HUBS, STAFF, SALES & DELIVERY) ====================
+
+export type OpsRole =
+  | 'ROLE_DELIVERY'
+  | 'ROLE_SALES'
+  | 'ROLE_WAREHOUSE'
+  | 'ROLE_OPS_MANAGER';
+
+export type OpsStatus = 'ACTIVE' | 'SUSPENDED' | 'TERMINATED';
+export type OpsVehicleType = 'BIKE' | 'AUTO' | 'VAN' | 'NONE';
+export type ShopKycStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export type DeliveryAssignmentStatus =
+  | 'ASSIGNED'
+  | 'PICKED_UP'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
+  | 'NDR_FAILED'
+  | 'CANCELLED';
+
+export interface HubResponseDto {
+  id: number;
+  hubCode: string;
+  name: string;
+  city: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface OpsStaffResponseDto {
+  id: number;
+  employeeCode: string;
+  fullName: string;
+  phone: string;
+  status: OpsStatus;
+  hubId: number | null;
+  hubCode: string | null;
+  hubName: string | null;
+  roles: OpsRole[];
+  defaultRole: OpsRole | null;
+  vehicleNumber?: string | null;
+  vehicleType: OpsVehicleType;
+  assignedBeatZone?: string | null;
+  maxCashLimit: number;
+  isOnDuty: boolean;
+  lastDutyLat?: number | null;
+  lastDutyLng?: number | null;
+  deviceBound: boolean;
+  lastLoginAt?: string | null;
+}
+
+export interface FseShopResponseDto {
+  id: number;
+  customerId: number;
+  userId: number;
+  hubId: number;
+  hubName: string;
+  onboardedByOpsUserId: number;
+  onboardedByName: string;
+  shopName: string;
+  ownerName: string;
+  mobile: string;
+  email?: string | null;
+  gstNumber?: string | null;
+  udyamNumber?: string | null;
+  beatZone: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  shopPhotoUrl: string;
+  kycStatus: ShopKycStatus;
+  kycRemarks?: string | null;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface FseVisitResponseDto {
+  id: number;
+  opsUserId: number;
+  opsUserName: string;
+  employeeCode: string;
+  hubId: number;
+  shopId: number;
+  shopName: string;
+  beatZone: string;
+  visitDate: string;
+  checkInAt: string;
+  checkOutAt?: string | null;
+  checkInLat: number;
+  checkInLng: number;
+  gpsAccuracyMeters?: number | null;
+  distanceFromShopMeters: number;
+  geoVerified: boolean;
+  mockLocationFlagged: boolean;
+  outcome: string;
+  remarks?: string | null;
+  visitPhotoUrl?: string | null;
+}
+
+export interface DeliveryAssignmentResponseDto {
+  id: number;
+  orderId: number;
+  orderGroupId?: string | null;
+  orderStatus?: string | null;
+  hubId: number;
+  hubName: string;
+  riderOpsUserId: number;
+  riderName: string;
+  riderPhone: string;
+  routeSequence: number;
+  status: DeliveryAssignmentStatus;
+  sellerId: number;
+  sellerBusinessName: string;
+  sellerPhone?: string | null;
+  sellerAddress?: string | null;
+  customerId: number;
+  customerName?: string | null;
+  customerMobile?: string | null;
+  deliveryAddress?: string | null;
+  orderTotalAmount: number;
+  expectedCollectAmount: number;
+  cashCollected: number;
+  upiCollected: number;
+  upiReference?: string | null;
+  collectionMode: string;
+  podPhotoUrl?: string | null;
+  ndrReason?: string | null;
+  ndrRemarks?: string | null;
+  ndrPhotoUrl?: string | null;
+  attemptCount: number;
+  pickupOtp?: string | null;
+  deliveryOtp?: string | null;
+  pickedUpAt?: string | null;
+  outForDeliveryAt?: string | null;
+  deliveredAt?: string | null;
+  createdAt: string;
+}
+
+export interface RiderCashLedgerResponseDto {
+  id: number;
+  riderOpsUserId: number;
+  riderName: string;
+  assignmentId?: number | null;
+  orderId?: number | null;
+  entryType: 'COD_COLLECTED' | 'HUB_SETTLED';
+  amount: number;
+  referenceNote?: string | null;
+  entryDate: string;
+  createdAt: string;
+}
+
+export interface RiderCashSummaryDto {
+  riderOpsUserId: number;
+  riderName: string;
+  employeeCode: string;
+  maxCashLimit: number;
+  totalCodCollected: number;
+  totalHubSettled: number;
+  cashInHand: number;
+  todayCodCollected: number;
+  todayHubSettled: number;
+  cashLimitExceeded: boolean;
+  recentEntries: RiderCashLedgerResponseDto[];
+}

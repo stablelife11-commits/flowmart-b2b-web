@@ -13,6 +13,9 @@ import {
 import GstInvoiceModal from '../../components/GstInvoiceModal';
 import AdminNotificationSender from '../../components/admin/AdminNotificationSender';
 import BannerManager from '../../components/admin/BannerManager';
+// === [NEW] START ===
+import OpsCommandCenter from '../../components/admin/OpsCommandCenter';
+// === [NEW] END ===
 import {
   ShieldCheck,
   Users,
@@ -30,13 +33,18 @@ import {
   Search,
   Layers,
   Image as ImageIcon,
+  // === [NEW] ===
+  Truck,
 } from 'lucide-react';
 
 export const AdminPortal: React.FC = () => {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<
-    'OVERVIEW' | 'PRODUCTS' | 'USERS' | 'ORDERS' | 'NOTIFICATIONS' | 'BANNERS'
+    'OVERVIEW' | 'PRODUCTS' | 'USERS' | 'ORDERS' | 'NOTIFICATIONS' | 'BANNERS' | 'OPS'
   >('OVERVIEW');
+  // === [NEW] START: 1-click "Assign Rider" from Orders tab ===
+  const [dispatchOrderId, setDispatchOrderId] = useState<number | null>(null);
+  // === [NEW] END ===
 
   const [summary, setSummary] = useState<DashboardSummaryDto | null>(null);
   const [products, setProducts] = useState<ProductResponseDto[]>([]);
@@ -398,6 +406,20 @@ export const AdminPortal: React.FC = () => {
             >
               <ImageIcon className="w-3.5 h-3.5" /> Banners
             </button>
+
+            {/* === [NEW] START: Ops Command Center Tab === */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('OPS')}
+              className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 whitespace-nowrap ${
+                activeTab === 'OPS'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <Truck className="w-3.5 h-3.5" /> Ops Center
+            </button>
+            {/* === [NEW] END === */}
 
             <Link
               to="/seller"
@@ -845,6 +867,21 @@ export const AdminPortal: React.FC = () => {
                           </button>
                         )}
 
+                        {/* 🟢 YAHAN PASTE KAREIN (START) */}
+                        {(o.status === 'CONFIRMED' || o.status === 'PROCESSING') && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDispatchOrderId(o.id);
+                              setActiveTab('OPS');
+                            }}
+                            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold flex items-center gap-1 transition"
+                          >
+                            <Truck className="w-3.5 h-3.5" /> Assign Rider
+                          </button>
+                        )}
+                        {/* 🟢 YAHAN PASTE KAREIN (END) */}
+
                         {o.status === 'PLACED' && (
                           <button
                             type="button"
@@ -908,6 +945,17 @@ export const AdminPortal: React.FC = () => {
         {activeTab === 'BANNERS' && (
           <BannerManager products={products} onToast={showToast} />
         )}
+        {/* 🟢 YAHAN PASTE KAREIN (START) */}
+        {activeTab === 'OPS' && (
+          <OpsCommandCenter
+            orders={orders}
+            preselectedOrderId={dispatchOrderId}
+            onClearPreselectedOrder={() => setDispatchOrderId(null)}
+            onOrdersChanged={fetchAdminData}
+            onToast={showToast}
+          />
+        )}
+        {/* 🟢 YAHAN PASTE KAREIN (END) */}
 
       </main>
 
